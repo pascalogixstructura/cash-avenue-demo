@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cash Avenue Lending Ledger Calculator</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --radius: 8px;
+      --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); line-height: 1.5; padding: 20px; }
+
+    .container { max-width: 1200px; margin: 0 auto; }
+    header { text-align: center; margin-bottom: 24px; }
+    header h1 { font-size: 1.8rem; margin-bottom: 6px; }
+    .disclaimer { background: #fef3c7; color: #92400e; padding: 8px 12px; border-radius: var(--radius); font-size: 0.85rem; margin-bottom: 20px; border: 1px solid #fde68a; }
+
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; justify-content: center; }
+    button {
+      padding: 10px 16px; border: none; border-radius: var(--radius); cursor: pointer; font-weight: 500; transition: all 0.2s; background: var(--border); color: var(--text);
+    }
+    button:hover { filter: brightness(0.95); }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-success { background: var(--success); color: white; }
+    .btn-danger { background: var(--danger); color: white; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .input-section { background: var(--card); padding: 16px; border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 24px; display: none; }
+    .input-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+    .account-input { background: #f1f5f9; padding: 12px; border-radius: var(--radius); }
+    .account-input h3 { margin-bottom: 8px; font-size: 1rem; }
+    .form-row { display: flex; gap: 10px; margin-bottom: 8px; }
+    .form-group { flex: 1; }
+    .form-group label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+    .form-group input { width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 4px; }
+
+    .cards-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .account-card {
+      background: var(--card); padding: 16px; border-radius: var(--radius); box-shadow: var(--shadow); cursor: pointer; border: 2px solid transparent; transition: all 0.2s;
+    }
+    .account-card:hover { border-color: var(--primary); transform: translateY(-2px); }
+    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .progress-bar { height: 6px; background: #e2e8f0; border-radius: 3px; overflow: hidden; margin: 10px 0; }
+    .progress-fill { height: 100%; background: var(--success); width: 0%; transition: width 0.3s; }
+    .stats { display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--muted); }
+
+    .ledger-view { display: none; background: var(--card); padding: 20px; border-radius: var(--radius); box-shadow: var(--shadow); margin-top: 20px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.9rem; }
+    th, td { padding: 10px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { background: #f8fafc; font-weight: 600; }
+    .status-badge { padding: 2px 6px; border-radius: 4px; font-size: 0.75rem; font-weight: 600; }
+    .status-paid { background: #dcfce7; color: #166534; }
+    .status-pending { background: #fef3c7; color: #92400e; }
+
+    .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: none; align-items: center; justify-content: center; z-index: 100; }
+    .modal { background: var(--card); padding: 20px; border-radius: var(--radius); width: 90%; max-width: 800px; max-height: 90vh; overflow-y: auto; box-shadow: var(--shadow); position: relative; }
+    .modal-close { position: absolute; top: 12px; right: 12px; background: none; border: none; font-size: 1.2rem; cursor: pointer; }
+    .ledger-actions { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+
+    .consolidated-view { display: none; background: var(--card); padding: 20px; border-radius: var(--radius); box-shadow: var(--shadow); margin-top: 20px; }
+    .toggle-btn { display: inline-block; margin-left: 8px; cursor: pointer; color: var(--primary); text-decoration: underline; }
+
+    @media (max-width: 600px) { .form-row { flex-direction: column; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Cash Avenue Lending Ledger Calculator</h1>
+      <p>Dashboard-first loan calculator for three accounts. Enter loan terms, calculate equal monthly installment, then click an account card to open its ledger.</p>
+    </header>
+    <div class="disclaimer">Prototype only. Use for demonstration, internal review, and workflow discussion. Not yet an official accounting, regulatory, or collection system.</div>
+
+    <div class="controls">
+      <button class="btn-primary" onclick="toggleInputs()">📝 Edit Loan Inputs</button>
+      <button class="btn-primary" onclick="calculateDashboard()">🔢 Calculate Dashboard</button>
+      <button onclick="toggleConsolidated()">📊 Show Consolidated Ledger</button>
+      <button onclick="exportCSV()">⬇️ Download Current Ledger CSV</button>
+      <span id="calcStatus" style="align-self:center; color:var(--muted); font-size:0.85rem;"></span>
+    </div>
+
+    <div id="inputSection" class="input-section">
+      <p style="margin-bottom:12px; font-weight:500;">Three sample accounts are preloaded. Replace them with real borrower values for testing.</p>
+      <div class="input-grid" id="inputGrid"></div>
+      <button class="btn-primary" style="margin-top:12px; width:100%;" onclick="calculateDashboard()">✅ Apply & Calculate</button>
+    </div>
+
+    <div class="cards-grid" id="cardsContainer">
+      <div style="grid-column:1/-1; text-align:center; color:var(--muted); padding:40px;">Click "Calculate Dashboard" to generate account cards.</div>
+    </div>
+
+    <div id="consolidatedView" class="consolidated-view">
+      <h3>📊 Consolidated Ledger (All Accounts)</h3>
+      <div style="overflow-x:auto;">
+        <table id="consolidatedTable">
+          <thead><tr><th>Date</th><th>Account</th><th>EMI</th><th>Principal</th><th>Interest</th><th>Balance</th><th>Status</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="ledgerModal">
+    <div class="modal">
+      <button class="modal-close" onclick="closeModal()">&times;</button>
+      <h2 id="modalTitle">Account Ledger</h2>
+      <div class="ledger-actions">
+        <button class="btn-success" id="btnMarkPaid" onclick="markPaid()">💰 Mark Next Due as Paid</button>
+        <button class="btn-danger" id="btnUndoPaid" onclick="undoPaid()">↩️ Undo Last Paid</button>
+      </div>
+      <div style="overflow-x:auto;">
+        <table id="ledgerTable">
+          <thead><tr><th>#</th><th>Due Date</th><th>EMI</th><th>Principal</th><th>Interest</th><th>Remaining</th><th>Status</th></tr></thead>
+          <tbody id="ledgerBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // State
+    let accounts = [
+      { id: 1, name: "Alpha Borrower", principal: 15000, annualRate: 10, term: 12, startDate: "2024-01-01", schedule: [], paidIndex: 0 },
+      { id: 2, name: "Beta Borrower", principal: 8500, annualRate: 14, term: 8, startDate: "2024-02-15", schedule: [], paidIndex: 0 },
+      { id: 3, name: "Gamma Borrower", principal: 22000, annualRate: 9, term: 24, startDate: "2024-03-01", schedule: [], paidIndex: 0 }
+    ];
+    let currentAccount = null;
+    let isConsolidatedOpen = false;
+
+    // Init
+    window.onload = () => { renderInputs(); };
+
+    function renderInputs() {
+      const grid = document.getElementById('inputGrid');
+      grid.innerHTML = '';
+      accounts.forEach(acc => {
+        grid.innerHTML += `
+          <div class="account-input">
+            <h3>${acc.name}</h3>
+            <div class="form-row">
+              <div class="form-group"><label>Principal ($)</label><input type="number" id="p_${acc.id}" value="${acc.principal}"></div>
+              <div class="form-group"><label>Rate (%/yr)</label><input type="number" id="r_${acc.id}" value="${acc.annualRate}" step="0.1"></div>
+            </div>
+            <div class="form-row">
+              <div class="form-group"><label>Term (Months)</label><input type="number" id="t_${acc.id}" value="${acc.term}"></div>
+              <div class="form-group"><label>Start Date</label><input type="date" id="d_${acc.id}" value="${acc.startDate}"></div>
+            </div>
+          </div>`;
+      });
+    }
+
+    function toggleInputs() {
+      const sec = document.getElementById('inputSection');
+      sec.style.display = sec.style.display === 'none' || sec.style.display === '' ? 'block' : 'none';
+    }
+
+    function calculateEMI(P, annualRate, months) {
+      const r = (annualRate / 100) / 12;
+      if (r === 0) return P / months;
+      return (P * r * Math.pow(1 + r, months)) / (Math.pow(1 + r, months) - 1);
+    }
+
+    function addMonths(dateStr, months) {
+      const d = new Date(dateStr);
+      d.setMonth(d.getMonth() + months);
+      return d.toISOString().split('T')[0];
+    }
+
+    function calculateDashboard() {
+      accounts.forEach(acc => {
+        acc.principal = parseFloat(document.getElementById(`p_${acc.id}`).value);
+        acc.annualRate = parseFloat(document.getElementById(`r_${acc.id}`).value);
+        acc.term = parseInt(document.getElementById(`t_${acc.id}`).value);
+        acc.startDate = document.getElementById(`d_${acc.id}`).value;
+        acc.schedule = [];
+        acc.paidIndex = 0;
+
+        const emi = calculateEMI(acc.principal, acc.annualRate, acc.term);
+        let balance = acc.principal;
+        const monthlyRate = (acc.annualRate / 100) / 12;
+
+        for (let i = 0; i < acc.term; i++) {
+          const interest = balance * monthlyRate;
+          const principalPaid = emi - interest;
+          balance -= principalPaid;
+          acc.schedule.push({
+            id: i + 1,
+            date: addMonths(acc.startDate, i),
+            emi: emi,
+            principal: principalPaid,
+            interest: interest,
+            balance: Math.max(0, balance),
+            status: 'Pending'
+          });
+        }
+      });
+      renderCards();
+      document.getElementById('calcStatus').textContent = `✅ Calculated at ${new Date().toLocaleTimeString()}`;
+      document.getElementById('inputSection').style.display = 'none';
+      if (isConsolidatedOpen) renderConsolidated();
+    }
+
+    function renderCards() {
+      const container = document.getElementById('cardsContainer');
+      container.innerHTML = '';
+      accounts.forEach(acc => {
+        const total = acc.schedule.length;
+        const paid = acc.paidIndex;
+        const progress = (paid / total) * 100;
+        container.innerHTML += `
+          <div class="account-card" onclick="openLedger(${acc.id})">
+            <div class="card-header">
+              <strong>${acc.name}</strong>
+              <span style="color:var(--primary)">${acc.schedule[0]?.emi.toFixed(2)}/mo</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" style="width:${progress}%"></div></div>
+            <div class="stats">
+              <span>${paid}/${total} Paid</span>
+              <span>Rate: ${acc.annualRate}%</span>
+            </div>
+          </div>`;
+      });
+    }
+
+    function openLedger(id) {
+      currentAccount = accounts.find(a => a.id === id);
+      document.getElementById('modalTitle').textContent = `📘 ${currentAccount.name} Ledger`;
+      renderLedgerTable();
+      updateActionButtons();
+      document.getElementById('ledgerModal').style.display = 'flex';
+    }
+
+    function closeModal() {
+      document.getElementById('ledgerModal').style.display = 'none';
+      currentAccount = null;
+      renderCards();
+    }
+
+    function renderLedgerTable() {
+      const tbody = document.getElementById('ledgerBody');
+      tbody.innerHTML = '';
+      currentAccount.schedule.forEach(p => {
+        tbody.innerHTML += `
+          <tr style="${p.status === 'Paid' ? 'background:#f0fdf4' : ''}">
+            <td>${p.id}</td>
+            <td>${p.date}</td>
+            <td>$${p.emi.toFixed(2)}</td>
+            <td>$${p.principal.toFixed(2)}</td>
+            <td>$${p.interest.toFixed(2)}</td>
+            <td>$${p.balance.toFixed(2)}</td>
+            <td><span class="status-badge ${p.status === 'Paid' ? 'status-paid' : 'status-pending'}">${p.status}</span></td>
+          </tr>`;
+      });
+    }
+
+    function updateActionButtons() {
+      const total = currentAccount.schedule.length;
+      document.getElementById('btnMarkPaid').disabled = currentAccount.paidIndex >= total;
+      document.getElementById('btnUndoPaid').disabled = currentAccount.paidIndex <= 0;
+    }
+
+    function markPaid() {
+      if (!currentAccount || currentAccount.paidIndex >= currentAccount.schedule.length) return;
+      currentAccount.schedule[currentAccount.paidIndex].status = 'Paid';
+      currentAccount.paidIndex++;
+      renderLedgerTable();
+      updateActionButtons();
+    }
+
+    function undoPaid() {
+      if (!currentAccount || currentAccount.paidIndex <= 0) return;
+      currentAccount.paidIndex--;
+      currentAccount.schedule[currentAccount.paidIndex].status = 'Pending';
+      renderLedgerTable();
+      updateActionButtons();
+    }
+
+    function toggleConsolidated() {
+      isConsolidatedOpen = !isConsolidatedOpen;
+      document.getElementById('consolidatedView').style.display = isConsolidatedOpen ? 'block' : 'none';
+      if (isConsolidatedOpen) renderConsolidated();
+    }
+
+    function renderConsolidated() {
+      const tbody = document.getElementById('consolidatedTable').querySelector('tbody');
+      tbody.innerHTML = '';
+      const allPayments = accounts.flatMap(acc => 
+        acc.schedule.map(p => ({...p, account: acc.name}))
+      ).sort((a,b) => new Date(a.date) - new Date(b.date));
+
+      allPayments.forEach(p => {
+        tbody.innerHTML += `
+          <tr>
+            <td>${p.date}</td>
+            <td>${p.account}</td>
+            <td>$${p.emi.toFixed(2)}</td>
+            <td>$${p.principal.toFixed(2)}</td>
+            <td>$${p.interest.toFixed(2)}</td>
+            <td>$${p.balance.toFixed(2)}</td>
+            <td><span class="status-badge ${p.status === 'Paid' ? 'status-paid' : 'status-pending'}">${p.status}</span></td>
+          </tr>`;
+      });
+    }
+
+    function exportCSV() {
+      let csv = "Payment#,Due Date,EMI,Principal,Interest,Remaining Balance,Status,Account\n";
+      let source = currentAccount ? currentAccount.schedule : accounts.flatMap(acc => 
+        acc.schedule.map(p => ({...p, account: acc.name}))
+      ).sort((a,b) => new Date(a.date) - new Date(b.date));
+
+      if (!currentAccount) {
+        // If exporting consolidated, add account column
+        csv = "Payment#,Due Date,EMI,Principal,Interest,Remaining Balance,Status,Account\n";
+        source.forEach(p => csv += `${p.id},${p.date},${p.emi.toFixed(2)},${p.principal.toFixed(2)},${p.interest.toFixed(2)},${p.balance.toFixed(2)},${p.status},${p.account}\n`);
+      } else {
+        source.forEach(p => csv += `${p.id},${p.date},${p.emi.toFixed(2)},${p.principal.toFixed(2)},${p.interest.toFixed(2)},${p.balance.toFixed(2)},${p.status},-\n`);
+      }
+
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = currentAccount ? `${currentAccount.name}_ledger.csv` : 'consolidated_ledger.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    // Close modal on outside click
+    document.getElementById('ledgerModal').addEventListener('click', e => {
+      if (e.target === document.getElementById('ledgerModal')) closeModal();
+    });
+  </script>
+</body>
+</html>
